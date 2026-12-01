@@ -29,12 +29,12 @@ INTRO = """# Regional Momentum on the MSCI ACWI
 
 ## Setup
 Open this notebook in Google Colab and choose *Runtime > Run all*. No data files are needed: all data are
-downloaded through APIs (Yahoo Finance via `yfinance`, FRED, SEC EDGAR). A full run takes a few minutes,
+downloaded through APIs (Yahoo Finance via `yfinance`, ECB data portal, SEC EDGAR). A full run takes a few minutes,
 mostly for downloading the SEC holdings reports. Missing packages are installed in the first code cell.
 
 ## The strategy in short
 The portfolio rebuilds the MSCI ACWI from six regional iShares UCITS ETFs (USA, Europe, Emerging Markets,
-Japan, Canada, Pacific ex Japan), bought on Xetra in euros. On the last trading day of June and December it
+Japan, Canada, Pacific ex Japan), bought in euros on German exchanges. On the last trading day of June and December it
 starts from the current MSCI ACWI region weights, ranks the regions by their total return over the past 12
 months and tilts the weights by +6/+4/+2/-2/-4/-6 percentage points. No region may deviate by more than 50%
 from its MSCI ACWI weight; if a limit binds, the other side is scaled down so that the weights still add up
@@ -103,7 +103,8 @@ funds.to_csv(OUTPUT / "fund_table.csv")
 funds"""),
     md("""**Data sources**
 - *ETF prices:* Yahoo Finance via `yfinance`, daily closing prices of the Xetra listings in EUR, for the six
-  regional ETFs and the benchmark (iShares MSCI ACWI UCITS ETF). The share classes are accumulating, so the
+  regional ETFs and the benchmark (iShares MSCI ACWI UCITS ETF). For the Japan ETF we use the Frankfurt
+  listing of the same fund (see the data-quality check below). The share classes are accumulating, so the
   prices are total-return prices; the TER is already deducted. Because all prices are in EUR, no currency
   conversion is needed.
 - *Risk-free rate:* 3-month Euribor, monthly average (European Central Bank data portal), converted to a
@@ -115,13 +116,29 @@ funds"""),
 rf = load_riskfree(PARAMS.start, PARAMS.end)
 acwi_weights = load_acwi_region_weights(SEC_CACHE)
 
-print("Prices:", prices.index[0].date(), "to", prices.index[-1].date(), "-", len(prices), "Xetra trading days")
+print("Prices:", prices.index[0].date(), "to", prices.index[-1].date(), "-", len(prices), "trading days")
 print("Risk-free rate:", rf.index[0].date(), "to", rf.index[-1].date(), f"- average {rf.mean() * 12:.2%} p.a.")
 print("MSCI ACWI reports:", len(acwi_weights), "reporting dates from", acwi_weights.index[0].date(), "to", acwi_weights.index[-1].date())
 print("Forms:", acwi_weights["form"].value_counts().to_dict())
 
 acwi_weights.to_csv(OUTPUT / "acwi_region_weights.csv")
 acwi_weights[["filed", "form"] + REGIONS].iloc[::4].round(3)"""),
+    md("""### Data quality: days without a price change
+A closing price that is exactly the same as the day before usually means that nobody traded the ETF that
+day and the data provider repeated the last price. We count these days for the Xetra (.DE) and the
+Frankfurt (.F) listing of each fund. The Japan ETF was hardly traded on Xetra in 2017-2020, while the
+Frankfurt listing of the same fund has proper prices, so we use SXR5.F for Japan. For all other funds Xetra
+is as good or better (the Frankfurt series of the Europe ETF even has long gaps), so we keep Xetra there."""),
+    code("""listings = sorted({ticker.split(".")[0] for ticker in list(ETF.values()) + [BENCHMARK]})
+check_tickers = [name + suffix for name in listings for suffix in [".DE", ".F"]]
+check = yf.download(check_tickers, start=PARAMS.start, end=PARAMS.end, auto_adjust=True, progress=False)["Close"]
+daily_change = check.pct_change(fill_method=None)
+
+unchanged = (daily_change == 0).groupby(daily_change.index.year).sum().T
+unchanged["missing days"] = check.isna().sum()
+unchanged.index.name = "Ticker"
+unchanged.to_csv(OUTPUT / "unchanged_price_days.csv")
+unchanged"""),
     md("""### MSCI ACWI region weights over time, and how good the roll-forward is
 Between a reporting date and a rebalancing date we roll the weights forward with the ETF returns. To
 check this, we roll every report forward to the next reporting date (6 months later until 2019, 3 months

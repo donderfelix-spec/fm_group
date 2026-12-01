@@ -17,12 +17,14 @@ import yfinance as yf
 
 REGIONS = ["USA", "Europe", "Emerging Markets", "Japan", "Canada", "Pacific ex Japan"]
 
-# Yahoo Finance tickers of the Xetra listings (prices in EUR)
+# Yahoo Finance tickers of the Xetra listings (prices in EUR). Exception: the Japan ETF was rarely traded on
+# Xetra in 2017-2020 (60-88 days a year without a price change), so we use the Frankfurt listing of the same
+# fund (same ISIN, also in EUR), which has proper daily prices.
 ETF = {
     "USA": "SXR8.DE",
     "Europe": "EUNK.DE",
     "Emerging Markets": "EUNM.DE",
-    "Japan": "SXR5.DE",
+    "Japan": "SXR5.F",
     "Canada": "SXR2.DE",
     "Pacific ex Japan": "SXR1.DE",
 }
@@ -63,11 +65,11 @@ class Params:
 
 
 # %% Market data
-# ETF prices come from Yahoo Finance (yfinance). All funds are traded on Xetra in EUR, so the prices already
-# include the exchange-rate effect for a euro investor. The risk-free rate is the 3-month Euribor (European
+# ETF prices come from Yahoo Finance (yfinance). All funds are traded in EUR (Xetra; Japan: Frankfurt), so the
+# prices already include the exchange-rate effect for a euro investor. The risk-free rate is the 3-month Euribor (European
 # Central Bank).
 def load_prices(start, end):
-    """Daily Xetra closing prices in EUR of the six ETFs and the benchmark (accumulating, so total return)."""
+    """Daily closing prices in EUR of the six ETFs and the benchmark (accumulating, so total return)."""
     # 13 extra months, so that the first 12-month momentum signal can be calculated
     first_day = pd.Timestamp(start) - pd.DateOffset(months=13)
     last_day = pd.Timestamp(end) + pd.Timedelta(days=1)  # yfinance leaves out the end date itself
