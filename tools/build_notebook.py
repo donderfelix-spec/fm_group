@@ -76,6 +76,7 @@ settings of the prospectus; the app uses the same defaults."""),
 import json
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
+import numpy as np
 from IPython.display import display
 
 OUTPUT = Path("output")      # tables and figures for the prospectus
@@ -330,6 +331,60 @@ annual.to_csv(OUTPUT / "annual_returns.csv")
 years_ahead = (annual["Active (vs. MSCI ACWI)"] > 0).sum()
 print(f"The strategy beat the MSCI ACWI in {years_ahead} of {len(annual)} calendar years")
 annual.round(4)"""),
+    md("### Figures 1-3 for page 5 of the prospectus, in their printed size"),
+    code("""# Figures 1-3 of the prospectus (page 5) in their printed size: the text width is 16 cm
+CM = 1 / 2.54
+SHORT_NAMES = {"Regional Momentum": "Regional Momentum", "Passive replica": "Passive replica",
+               BENCHMARK_NAME: "MSCI ACWI"}
+PRINT_STYLE = {"font.size": 7, "axes.titlesize": 7.5, "legend.fontsize": 6.5, "lines.linewidth": 0.9}
+
+with plt.rc_context(PRINT_STYLE):
+    # Figure 1: cumulative performance and the strategy relative to the MSCI ACWI
+    fig, (left, right) = plt.subplots(1, 2, figsize=(16 * CM, 5 * CM))
+    for name, label in SHORT_NAMES.items():
+        left.plot(navs.index, navs[name], label=label, ls="--" if name == "Passive replica" else "-")
+    left.set_title("Cumulative performance (start = 1)")
+    left.legend(frameon=False)
+    relative = navs["Regional Momentum"] / navs[BENCHMARK_NAME] - 1
+    right.plot(relative.index, relative, color="black")
+    right.axhline(0, color="grey", lw=0.6)
+    right.yaxis.set_major_formatter(mtick.PercentFormatter(1.0, decimals=1))
+    right.set_title("Regional Momentum relative to MSCI ACWI")
+    fig.tight_layout()
+    fig.savefig(OUTPUT / "prospectus_fig1.png", dpi=300)
+    plt.show()
+
+    # Figure 2: active weights (strategy minus passive replica)
+    active_weights = result["strategy"].weights - result["passive"].weights
+    fig, ax = plt.subplots(figsize=(7.8 * CM, 5 * CM))
+    for region in REGIONS:
+        ax.plot(active_weights.index, active_weights[region], label=region)
+    ax.axhline(0, color="grey", lw=0.6)
+    ax.yaxis.set_major_formatter(mtick.PercentFormatter(1.0, decimals=0))
+    ax.set_title("Active weights vs. MSCI ACWI weights")
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.13), frameon=False, columnspacing=1, handlelength=1.5)
+    fig.tight_layout()
+    fig.savefig(OUTPUT / "prospectus_fig2.png", dpi=300)
+    plt.show()
+
+    # Figure 3: calendar-year returns
+    labels = [f"{year % 100:02d}" for year in annual.index]  # two-digit years: 13, 14, ...
+    if navs.index[-1].month < 12:  # the last year is not complete
+        labels[-1] += "*"
+    x = np.arange(len(annual))
+    width = 0.27
+    fig, ax = plt.subplots(figsize=(7.8 * CM, 5 * CM))
+    for i, (name, label) in enumerate(SHORT_NAMES.items()):
+        ax.bar(x + (i - 1) * width, annual[name], width, label=label)
+    ax.axhline(0, color="grey", lw=0.6)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.yaxis.set_major_formatter(mtick.PercentFormatter(1.0, decimals=0))
+    ax.set_title("Calendar-year returns")
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.13), frameon=False, columnspacing=1, handlelength=1.5)
+    fig.tight_layout()
+    fig.savefig(OUTPUT / "prospectus_fig3.png", dpi=300)
+    plt.show()"""),
     md("""# 5. Risk class (SRI)
 The summary risk indicator of the EU PRIIPs rules, on a scale from 1 (lowest) to 7 (highest), as shown in
 the key information document of every fund sold to retail investors in Portugal. It uses daily values in
