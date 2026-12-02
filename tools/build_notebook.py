@@ -170,6 +170,7 @@ list with our SEC weights, rolled forward to the same date. The 2017 list still 
 their legal domicile (e.g. Bermuda), not by MSCI country, so a larger difference is expected there."""),
     code("""import gzip
 import io
+import time
 import requests
 
 ISHARES_ARCHIVE = [
@@ -180,12 +181,26 @@ ISHARES_ARCHIVE = [
 ]
 
 
+def download_ishares_list(url, attempts=5):
+    \"\"\"Lines of an archived iShares holdings list. The Internet Archive sometimes answers with an error or
+    waiting page instead of the file, so we try again after a short pause.\"\"\"
+    for attempt in range(1, attempts + 1):
+        try:
+            content = requests.get(url, timeout=120).content
+            if content[:2] == b"\\x1f\\x8b":  # some archived files are stored gzip-compressed
+                content = gzip.decompress(content)
+            lines = content.decode("utf-8-sig").splitlines()
+            if any(line.startswith("Fund Holdings as of") for line in lines):
+                return lines
+        except (requests.RequestException, OSError, UnicodeDecodeError):
+            pass
+        time.sleep(5 * attempt)
+    raise RuntimeError(f"no holdings list after {attempts} attempts")
+
+
 def ishares_region_weights(url):
     \"\"\"Date and region weights of an archived iShares holdings list.\"\"\"
-    content = requests.get(url, timeout=120).content
-    if content[:2] == b"\\x1f\\x8b":  # some archived files are stored gzip-compressed
-        content = gzip.decompress(content)
-    lines = content.decode("utf-8-sig").splitlines()
+    lines = download_ishares_list(url)
 
     as_of_line = [line for line in lines if line.startswith("Fund Holdings as of")][0]
     as_of = pd.to_datetime(as_of_line.split(",", 1)[1].strip().strip('"'))
@@ -223,6 +238,9 @@ for url in ISHARES_ARCHIVE:
                        "Difference": sec[region] - ishares[region]})
 
 checks = pd.DataFrame(checks)
+loaded = checks["iShares list"].nunique() if len(checks) else 0
+if loaded < len(ISHARES_ARCHIVE):
+    print(f"WARNING: only {loaded} of {len(ISHARES_ARCHIVE)} iShares lists loaded - please run this cell again.")
 checks.to_csv(OUTPUT / "ishares_checks.csv", index=False)
 summary = checks.groupby(["iShares list", "SEC report"])["Difference"].apply(lambda d: d.abs().sum() / 2)
 print("Share of the portfolio in a different region than in the iShares list:")
