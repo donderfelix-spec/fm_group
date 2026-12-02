@@ -56,7 +56,7 @@ SEC_FORMS = ["N-Q", "NPORT-EX", "NPORT-P"]
 @dataclass
 class Params:
     start: str = "2013-01-01"
-    end: str = "2026-10-31"
+    end: str = "2026-11-30"
     rebalance: str = "S"            # "Q" quarterly, "S" semi-annual (Jun/Dec), "A" annual (Dec)
     lookback_months: int = 12       # momentum = total return over this many months
     tilt_pp: float = 6.0            # active weight of the best region, in percentage points

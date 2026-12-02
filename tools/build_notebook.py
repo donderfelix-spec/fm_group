@@ -85,7 +85,7 @@ SEC_CACHE = Path("sec_cache")  # downloaded SEC reports, so a second run is fast
 
 PARAMS = Params(
     start="2013-01-01",
-    end="2026-10-31",
+    end="2026-11-30",
     rebalance="S",
     lookback_months=12,
     tilt_pp=6.0,
@@ -260,7 +260,7 @@ pretty(table)"""),
     md("""**Calculation assumptions**
 - All values in EUR, without currency hedging. The momentum signal uses the euro prices; converting all
   regions with the same exchange rate would not change their ranking.
-- Monthly returns from month-end values (January 2013 to October 2026).
+- Monthly returns from month-end values (January 2013 to November 2026).
 - Average return = arithmetic mean x 12; volatility = standard deviation x sqrt(12).
 - Sharpe ratio = annualised average excess return over the 3-month Euribor / annualised volatility of the
   excess returns.

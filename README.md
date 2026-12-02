@@ -21,7 +21,7 @@ Portuguese retail investors, so all funds are UCITS and all results are in EUR.
 | Limits | Each weight stays within 0.5x-1.5x its MSCI ACWI weight; if a cap binds, the other side is scaled down pro rata |
 | Rebalancing | Semi-annual, last trading day of June and December |
 | Trading costs | 15 bp of traded volume |
-| Sample | 2 January 2013 - 31 October 2026 |
+| Sample | 2 January 2013 - 30 November 2026 |
 
 ## Repository
 
