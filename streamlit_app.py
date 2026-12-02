@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import altair as alt
@@ -16,6 +17,11 @@ from regional_momentum.core import (
 
 ROOT = Path(__file__).parent
 WEIGHTS_SNAPSHOT = ROOT / "data" / "acwi_region_weights.csv"
+# Fingerprint of the strategy code and the weights snapshot. It is part of every cache key below, so the app
+# recalculates everything after a change to core.py or the snapshot (otherwise it would show old cached results).
+CODE_VERSION = hashlib.md5(
+    (ROOT / "regional_momentum" / "core.py").read_bytes() + WEIGHTS_SNAPSHOT.read_bytes()
+).hexdigest()
 DEFAULT = Params()
 FIRST_DATE = pd.Timestamp(DEFAULT.start)
 # The app runs to the last completed month-end, so no partial month enters the monthly returns.
@@ -86,13 +92,13 @@ h1 {{ font-size: 2rem !important; font-weight: 700; letter-spacing: -0.02em; mar
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner="Loading prices and interest rates ...")
-def market_data(end):
+def market_data(end, code_version):
     # end is part of the cache key, so the data is reloaded once a new month is complete
     return load_prices(DEFAULT.start, end), load_riskfree(DEFAULT.start, end)
 
 
 @st.cache_data(show_spinner="Loading MSCI ACWI region weights from SEC filings ...")
-def acwi_weights():
+def acwi_weights(code_version):
     if WEIGHTS_SNAPSHOT.exists():
         return pd.read_csv(WEIGHTS_SNAPSHOT, index_col="period", parse_dates=["period", "filed"])
     return load_acwi_region_weights(ROOT / "sec_cache", verbose=False)
@@ -257,12 +263,12 @@ params = Params(
 )
 
 @st.cache_data(show_spinner="Running the backtest ...", max_entries=50)
-def backtest(params, data_end):
-    prices, rf = market_data(data_end)
-    return run_all(prices, acwi_weights(), rf, params)
+def backtest(params, data_end, code_version):
+    prices, rf = market_data(data_end, code_version)
+    return run_all(prices, acwi_weights(code_version), rf, params)
 
 
-res = backtest(params, str(LAST_DATE.date()))
+res = backtest(params, str(LAST_DATE.date()), CODE_VERSION)
 table, navs = res["table"], res["navs"]
 strat, bench = table.loc[STRATEGY], table.loc[BENCHMARK_NAME]
 
