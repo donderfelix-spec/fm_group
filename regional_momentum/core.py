@@ -1,7 +1,7 @@
 # %% Imports and settings
 # The six regional UCITS ETFs that make up the portfolio, the benchmark, and the default assumptions
 # of the strategy. All funds are Irish-domiciled iShares UCITS ETFs with accumulating share classes,
-# registered for sale in Portugal. Changing a value in Params changes the backtest.
+# which can be sold to retail investors across the EU. Changing a value in Params changes the backtest.
 import hashlib
 import html
 import re
@@ -539,14 +539,14 @@ def sensitivity(prices, acwi_weights, rf, base_params, grid):
 
 # %% Risk class (SRI)
 # The summary risk indicator (SRI, scale 1 to 7) of the EU PRIIPs rules, which every key information
-# document for retail investors in Portugal shows. For an equity fund without credit risk the SRI equals
+# document for retail investors in the EU shows. For an equity fund without credit risk the SRI equals
 # the market risk class. It comes from the 97.5% value-at-risk over the recommended holding period,
 # estimated from 5 years of daily returns with the Cornish-Fisher formula (which adds skewness and fat
 # tails to the normal distribution), and turned into a "VaR-equivalent volatility" (VEV).
 VEV_CLASS_LIMITS = [0.005, 0.05, 0.12, 0.20, 0.30, 0.80]  # upper limits of classes 1 to 6
 
 
-def risk_class(nav, end, holding_years=7, history_years=5):
+def risk_class(nav, end, holding_years=5, history_years=5):
     """SRI of a daily value series, using the 5 years of history up to `end`."""
     end = pd.Timestamp(end)
     values = nav.loc[end - pd.DateOffset(years=history_years):end]

@@ -40,8 +40,9 @@ months and tilts the weights by +6/+4/+2/-2/-4/-6 percentage points. No region m
 from its MSCI ACWI weight; if a limit binds, the other side is scaled down so that the weights still add up
 to 100%. Trading costs are 15 bp of the traded volume.
 
-Our investors are Portuguese retail investors. They can only buy UCITS funds, and they measure returns in
-euros, so the whole backtest uses UCITS ETFs and euro prices (no currency hedging).
+Our target clients are European retail investors and wealth managers who invest in euros and hold the
+portfolio for at least 5 years. Retail clients can only buy UCITS funds, and they measure returns in euros,
+so the whole backtest uses UCITS ETFs and euro prices (no currency hedging).
 
 ## Notebook structure
 1. Strategy code (also used by the Streamlit app)
@@ -95,7 +96,7 @@ PARAMS = Params(
 PARAMS"""),
     md("""### The funds
 All funds are Irish-domiciled iShares UCITS ETFs with accumulating share classes (dividends are
-reinvested inside the fund), registered for sale in Portugal. Facts from the iShares product pages
+reinvested inside the fund), which can be sold to retail investors across the EU. Facts from the iShares product pages
 (26 November 2026); TERs should be re-checked in the key information documents before investing."""),
     code("""funds = FUND_FACTS.copy()
 funds["TER"] = funds["TER"].map("{:.2%}".format)
@@ -404,10 +405,10 @@ with plt.rc_context(PRINT_STYLE):
     plt.show()"""),
     md("""# 5. Risk class (SRI)
 The summary risk indicator of the EU PRIIPs rules, on a scale from 1 (lowest) to 7 (highest), as shown in
-the key information document of every fund sold to retail investors in Portugal. It uses daily values in
-EUR over the last 5 years of the sample and a recommended holding period of 7 years (our clients'
-horizon). The class limits for the VaR-equivalent volatility are 0.5%, 5%, 12%, 20%, 30% and 80%."""),
-    code("""risk = pd.DataFrame({name: risk_class(navs[name], PARAMS.end, holding_years=7) for name in navs.columns}).T
+the key information document of every fund sold to retail investors in the EU. It uses daily values in
+EUR over the last 5 years of the sample and a recommended holding period of 5 years (the minimum holding
+period of our clients). The class limits for the VaR-equivalent volatility are 0.5%, 5%, 12%, 20%, 30% and 80%."""),
+    code("""risk = pd.DataFrame({name: risk_class(navs[name], PARAMS.end, holding_years=5) for name in navs.columns}).T
 risk.to_csv(OUTPUT / "risk_class.csv")
 risk["SRI (1-7)"] = risk["SRI (1-7)"].astype(int)
 risk.round(4)"""),

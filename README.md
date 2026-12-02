@@ -2,7 +2,8 @@
 
 Group assignment for 2270 Financial Modeling. The strategy rebuilds the MSCI ACWI from six regional iShares
 UCITS ETFs and tilts the weights towards the regions with the strongest 12-month returns. It is designed for
-Portuguese retail investors, so all funds are UCITS and all results are in EUR.
+European retail investors and wealth managers who invest in euros with a holding period of at least 5
+years, so all funds are UCITS and all results are in EUR.
 
 - Streamlit app: *TODO (not yet deployed)*
 - Moodle group: BT
