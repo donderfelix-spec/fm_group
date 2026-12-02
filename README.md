@@ -14,7 +14,7 @@ years, so all funds are UCITS and all results are in EUR.
 
 | | |
 |---|---|
-| Building blocks | iShares UCITS ETFs (Acc), Xetra: SXR8 (S&P 500), EUNK (MSCI Europe), EUNM (MSCI EM), SXR2 (MSCI Canada), SXR1 (MSCI Pacific ex Japan); Frankfurt: SXR5 (MSCI Japan) |
+| Building blocks | iShares UCITS ETFs (Acc), Xetra: SXR4 (MSCI USA), EUNK (MSCI Europe), EUNM (MSCI EM), SXR5 (MSCI Japan), SXR2 (MSCI Canada), SXR1 (MSCI Pacific ex Japan) |
 | Benchmark | iShares MSCI ACWI UCITS ETF (Acc), Xetra: IUSQ |
 | Base weights | MSCI ACWI region weights from the latest SEC holdings filing of the US-listed iShares MSCI ACWI ETF public before the rebalancing date, rolled forward with ETF returns |
 | Signal | Total return over the past 12 months (EUR) |
@@ -40,8 +40,8 @@ the notebook and the prospectus.
 
 ## Data sources
 
-- **ETF prices:** Yahoo Finance via `yfinance` (daily closing prices in EUR, accumulating share classes; Xetra,
-  except the Japan ETF, which was rarely traded on Xetra in 2017-2020 and is taken from Frankfurt)
+- **ETF prices:** Yahoo Finance via `yfinance` (daily Xetra closing prices in EUR, accumulating share classes;
+  on days without Xetra trading the Frankfurt price of the same fund)
 - **Risk-free rate:** ECB data portal, 3-month Euribor
 - **Spot checks of the region weights:** archived iShares holdings lists from the Internet Archive
 - **MSCI ACWI region weights:** SEC EDGAR filings of the iShares MSCI ACWI ETF (series S000021461): N-Q

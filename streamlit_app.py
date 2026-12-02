@@ -456,6 +456,6 @@ with tab_table:
                        file_name="regional_momentum_monthly_returns.csv", mime="text/csv")
 
 st.markdown(
-    '<div class="footer">Data: Yahoo Finance (prices of the UCITS ETFs in EUR, Xetra; Japan: Frankfurt), ECB 3-month Euribor '
+    '<div class="footer">Data: Yahoo Finance (Xetra prices of the UCITS ETFs in EUR, Frankfurt on days without Xetra trading), ECB 3-month Euribor '
     '(risk-free rate), SEC EDGAR holdings of the US-listed iShares MSCI ACWI ETF (region weights). '
     'Past performance is no guarantee of future results.</div>', unsafe_allow_html=True)

@@ -17,14 +17,12 @@ import yfinance as yf
 
 REGIONS = ["USA", "Europe", "Emerging Markets", "Japan", "Canada", "Pacific ex Japan"]
 
-# Yahoo Finance tickers of the Xetra listings (prices in EUR). Exception: the Japan ETF was rarely traded on
-# Xetra in 2017-2020 (60-88 days a year without a price change), so we use the Frankfurt listing of the same
-# fund (same ISIN, also in EUR), which has proper daily prices.
+# Yahoo Finance tickers of the Xetra listings (prices in EUR)
 ETF = {
-    "USA": "SXR8.DE",
+    "USA": "SXR4.DE",
     "Europe": "EUNK.DE",
     "Emerging Markets": "EUNM.DE",
-    "Japan": "SXR5.F",
+    "Japan": "SXR5.DE",
     "Canada": "SXR2.DE",
     "Pacific ex Japan": "SXR1.DE",
 }
@@ -32,10 +30,10 @@ ETF = {
 BENCHMARK = "IUSQ.DE"
 BENCHMARK_NAME = "MSCI ACWI (iShares UCITS ETF)"
 
-# Fund facts from the iShares product pages (26 Nov 2026): name, ISIN, index, TER, fund launch
+# Fund facts from the iShares product pages (26 Nov 2026, MSCI USA ETF 2 Dec 2026): name, ISIN, index, TER, launch
 FUND_FACTS = pd.DataFrame(
     [
-        ["USA", "iShares Core S&P 500 UCITS ETF (Acc)", "IE00B5BMR087", "S&P 500", 0.0007, "2010-05-18"],
+        ["USA", "iShares MSCI USA UCITS ETF (Acc)", "IE00B52SFT06", "MSCI USA", 0.0003, "2010-01-12"],
         ["Europe", "iShares Core MSCI Europe UCITS ETF (Acc)", "IE00B4K48X80", "MSCI Europe", 0.0012, "2009-09-25"],
         ["Emerging Markets", "iShares MSCI EM UCITS ETF (Acc)", "IE00B4L5YC18", "MSCI Emerging Markets", 0.0018, "2009-09-25"],
         ["Japan", "iShares MSCI Japan UCITS ETF (Acc)", "IE00B53QDK08", "MSCI Japan", 0.0012, "2010-01-11"],
@@ -65,20 +63,29 @@ class Params:
 
 
 # %% Market data
-# ETF prices come from Yahoo Finance (yfinance). All funds are traded in EUR (Xetra; Japan: Frankfurt), so the
-# prices already include the exchange-rate effect for a euro investor. The risk-free rate is the 3-month Euribor (European
+# ETF prices come from Yahoo Finance (yfinance). All funds are traded in EUR on Xetra, so the prices already
+# include the exchange-rate effect for a euro investor. Some ETFs are not traded on Xetra every day; then
+# Yahoo repeats the last price. On these days we take the Frankfurt price of the same fund instead. The risk-free rate is the 3-month Euribor (European
 # Central Bank).
 def load_prices(start, end):
     """Daily closing prices in EUR of the six ETFs and the benchmark (accumulating, so total return)."""
     # 13 extra months, so that the first 12-month momentum signal can be calculated
     first_day = pd.Timestamp(start) - pd.DateOffset(months=13)
     last_day = pd.Timestamp(end) + pd.Timedelta(days=1)  # yfinance leaves out the end date itself
-    tickers = list(ETF.values()) + [BENCHMARK]
+    tickers = list(ETF.values()) + [BENCHMARK]                       # Xetra, e.g. "SXR4.DE"
+    frankfurt = [ticker.replace(".DE", ".F") for ticker in tickers]  # same funds in Frankfurt
 
-    data = yf.download(tickers, start=first_day, end=last_day, auto_adjust=True, progress=False)
-    prices = data["Close"][tickers]
+    data = yf.download(tickers + frankfurt, start=first_day, end=last_day, auto_adjust=True, progress=False)
+    prices = data["Close"]
     prices.index = pd.DatetimeIndex(prices.index).tz_localize(None)
-    return prices.dropna(subset=list(ETF.values()))
+
+    # If a Xetra price did not change from the day before, nobody traded the ETF there that day.
+    # Then we take the Frankfurt price of the same fund instead.
+    for xetra, other in zip(tickers, frankfurt):
+        not_traded = prices[xetra].diff() == 0
+        prices.loc[not_traded, xetra] = prices.loc[not_traded, other].fillna(prices[xetra])
+
+    return prices[tickers].dropna(subset=list(ETF.values()))
 
 
 def load_riskfree(start, end):

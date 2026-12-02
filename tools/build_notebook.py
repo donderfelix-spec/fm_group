@@ -54,7 +54,30 @@ so the whole backtest uses UCITS ETFs and euro prices (no currency hedging).
 7. Check against the app
 
 ## Generative AI disclosure
-*TODO: tools, purpose, how outputs were checked.*
+We used generative AI as a supporting tool in this project. The investment idea, the strategy rules and all
+design decisions are our own; the AI helped us to implement them.
+
+**Tool:** Claude Code (Anthropic, Claude Opus model), a coding assistant.
+
+**What we used it for:**
+- *Research:* rough background research, e.g. on momentum strategies, the contents of an investor
+  prospectus and the PRIIPs risk indicator.
+- *Code:* help with writing and debugging the Python code (data downloads from Yahoo Finance, the ECB and
+  SEC EDGAR, parsing the SEC holdings reports into region weights, the backtest, the performance measures)
+  and with the structure of this notebook.
+- *Data sources:* searching for suitable UCITS ETFs with long price histories and for historical MSCI ACWI
+  region weights (SEC filings, archived iShares holdings lists).
+- *Streamlit app:* the design and layout of the dashboard are ours; the AI helped us to build it in code.
+- *Prospectus:* language editing of our own drafts.
+
+**How we checked the outputs:**
+- We went through the code ourselves and cross-checked the key figures independently.
+- The notebook contains built-in checks: the SEC region weights are compared with four archived iShares
+  holdings lists (2017, 2020, 2023, 2026), the roll-forward of the weights is tested against the next
+  reported weights, days without a price change are counted for every fund, and section 7 confirms that the
+  app and the notebook give identical results under the default settings.
+
+We take full responsibility for the content of this notebook, the app and the prospectus.
 """
 
 SETUP = """# install packages that are missing (Colab already has most of them)
@@ -97,15 +120,15 @@ PARAMS"""),
     md("""### The funds
 All funds are Irish-domiciled iShares UCITS ETFs with accumulating share classes (dividends are
 reinvested inside the fund), which can be sold to retail investors across the EU. Facts from the iShares product pages
-(26 November 2026); TERs should be re-checked in the key information documents before investing."""),
+(26 November 2026; MSCI USA ETF: 2 December 2026); TERs should be re-checked in the key information documents before investing."""),
     code("""funds = FUND_FACTS.copy()
 funds["TER"] = funds["TER"].map("{:.2%}".format)
 funds.to_csv(OUTPUT / "fund_table.csv")
 funds"""),
     md("""**Data sources**
 - *ETF prices:* Yahoo Finance via `yfinance`, daily closing prices of the Xetra listings in EUR, for the six
-  regional ETFs and the benchmark (iShares MSCI ACWI UCITS ETF). For the Japan ETF we use the Frankfurt
-  listing of the same fund (see the data-quality check below). The share classes are accumulating, so the
+  regional ETFs and the benchmark (iShares MSCI ACWI UCITS ETF). On days without Xetra trading we use the
+  Frankfurt price of the same fund (see the data-quality check below). The share classes are accumulating, so the
   prices are total-return prices; the TER is already deducted. Because all prices are in EUR, no currency
   conversion is needed.
 - *Risk-free rate:* 3-month Euribor, monthly average (European Central Bank data portal), converted to a
@@ -127,9 +150,12 @@ acwi_weights[["filed", "form"] + REGIONS].iloc[::4].round(3)"""),
     md("""### Data quality: days without a price change
 A closing price that is exactly the same as the day before usually means that nobody traded the ETF that
 day and the data provider repeated the last price. We count these days for the Xetra (.DE) and the
-Frankfurt (.F) listing of each fund. The Japan ETF was hardly traded on Xetra in 2017-2020, while the
-Frankfurt listing of the same fund has proper prices, so we use SXR5.F for Japan. For all other funds Xetra
-is as good or better (the Frankfurt series of the Europe ETF even has long gaps), so we keep Xetra there."""),
+Frankfurt (.F) listing of each fund. Xetra is the main exchange, but some funds were not traded there every
+day (most of all the Japan ETF in 2017-2020, and the MSCI USA ETF on two important days in 2018: the
+month-end of October and the rebalancing day in December). So `load_prices` uses a simple rule: on a day
+when the Xetra price did not change, it takes the Frankfurt price of the same fund. The last column shows
+on how many days this rule was used. NAV data of the funds would be cleaner, but they are not freely
+available through an API."""),
     code("""listings = sorted({ticker.split(".")[0] for ticker in list(ETF.values()) + [BENCHMARK]})
 check_tickers = [name + suffix for name in listings for suffix in [".DE", ".F"]]
 check = yf.download(check_tickers, start=PARAMS.start, end=PARAMS.end, auto_adjust=True, progress=False)["Close"]
@@ -137,6 +163,10 @@ daily_change = check.pct_change(fill_method=None)
 
 unchanged = (daily_change == 0).groupby(daily_change.index.year).sum().T
 unchanged["missing days"] = check.isna().sum()
+unchanged["replaced by Frankfurt"] = pd.array([
+    int(((daily_change[t] == 0) & check[t.replace(".DE", ".F")].notna()).sum()) if t.endswith(".DE") else None
+    for t in unchanged.index
+], dtype="Int64")
 unchanged.index.name = "Ticker"
 unchanged.to_csv(OUTPUT / "unchanged_price_days.csv")
 unchanged"""),
