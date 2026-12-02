@@ -5,7 +5,7 @@ UCITS ETFs and tilts the weights towards the regions with the strongest 12-month
 European retail investors and wealth managers who invest in euros with a holding period of at least 5
 years, so all funds are UCITS and all results are in EUR.
 
-- Streamlit app: *TODO (not yet deployed)*
+- Streamlit app: https://fmgroup-bt-dashboard.streamlit.app
 - Moodle group: BT
 - Members: Renke Löschen (82016), Matti Raether (81317), Ben Bormann (78448), Felix Donder (75246),
   Leopold Querfurth (78371), Clara Liehr (80350)

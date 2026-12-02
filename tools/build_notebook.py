@@ -24,7 +24,7 @@ INTRO = """# Regional Momentum on the MSCI ACWI
 - Moodle group: BT
 - Members: Renke Löschen (82016), Matti Raether (81317), Ben Bormann (78448), Felix Donder (75246),
   Leopold Querfurth (78371), Clara Liehr (80350)
-- Streamlit app: *TODO (not yet deployed)*
+- Streamlit app: https://fmgroup-bt-dashboard.streamlit.app
 - GitHub repository: https://github.com/donderfelix-spec/fm_group
 
 ## Setup
