@@ -144,6 +144,8 @@ print("Prices:", prices.index[0].date(), "to", prices.index[-1].date(), "-", len
 print("Risk-free rate:", rf.index[0].date(), "to", rf.index[-1].date(), f"- average {rf.mean() * 12:.2%} p.a.")
 print("MSCI ACWI reports:", len(acwi_weights), "reporting dates from", acwi_weights.index[0].date(), "to", acwi_weights.index[-1].date())
 print("Forms:", acwi_weights["form"].value_counts().to_dict())
+delay = (pd.to_datetime(acwi_weights["filed"]) - acwi_weights.index).dt.days  # days until the report was public
+print(f"Reports became public {delay.min()} to {delay.max()} days after their reporting date")
 
 acwi_weights.to_csv(OUTPUT / "acwi_region_weights.csv")
 acwi_weights[["filed", "form"] + REGIONS].iloc[::4].round(3)"""),
@@ -305,6 +307,11 @@ def pretty(table):
     return shown.T
 
 
+strategy_row = table.loc["Regional Momentum"]
+benchmark_row = table.loc[BENCHMARK_NAME]
+print(f"Strategy minus {BENCHMARK_NAME}: "
+      f"{(strategy_row['Average return p.a.'] - benchmark_row['Average return p.a.']) * 100:.2f} pp a year (average return), "
+      f"{(strategy_row['Geometric return p.a.'] - benchmark_row['Geometric return p.a.']) * 100:.2f} pp a year (geometric return)")
 pretty(table)"""),
     md("""**Calculation assumptions**
 - All values in EUR, without currency hedging. The momentum signal uses the euro prices; converting all
@@ -373,6 +380,34 @@ example.to_csv(OUTPUT / "example_rebalancing.csv")
 print("Rebalancing on", trades.index[-1].date(), "- MSCI ACWI weights from the report as of", last["anchor"].date(),
       f"- turnover {last['turnover']:.1%}")
 example.round(4)"""),
+    md("""**Step by step for this date.** Each region first gets an active weight by its rank (+6, +4, +2, -2, -4,
+-6 percentage points). The limit is half of the region's MSCI ACWI weight. If the limit cuts some
+overweights, over- and underweights no longer cancel out, so the larger side is scaled down."""),
+    code("""steps = {1: 3, 2: 2, 3: 1, 4: -1, 5: -2, 6: -3}  # rank -> step, +6/+4/+2/-2/-4/-6 pp with a tilt of 6 pp
+step_by_step = pd.DataFrame(index=example.index)
+step_by_step["MSCI ACWI weight"] = example["MSCI ACWI weight"]
+step_by_step["Tilt by rank"] = [steps[rank] / 3 * PARAMS.tilt_pp / 100 for rank in example["Rank"]]
+step_by_step["Limit (+/-)"] = PARAMS.max_rel_deviation * example["MSCI ACWI weight"]
+step_by_step["After limit"] = step_by_step["Tilt by rank"].clip(lower=-step_by_step["Limit (+/-)"],
+                                                                 upper=step_by_step["Limit (+/-)"])
+
+over = step_by_step["After limit"][step_by_step["After limit"] > 0].sum()
+under = -step_by_step["After limit"][step_by_step["After limit"] < 0].sum()
+print(f"Overweights after the limit: {over:.2%} - underweights after the limit: {under:.2%}")
+if over > under:
+    scale = under / over
+    print(f"The overweights are scaled by {under:.2%} / {over:.2%} = {scale:.2f}")
+    step_by_step["Final active weight"] = step_by_step["After limit"].where(step_by_step["After limit"] < 0,
+                                                                            step_by_step["After limit"] * scale)
+else:
+    scale = over / under
+    print(f"The underweights are scaled by {over:.2%} / {under:.2%} = {scale:.2f}")
+    step_by_step["Final active weight"] = step_by_step["After limit"].where(step_by_step["After limit"] > 0,
+                                                                            step_by_step["After limit"] * scale)
+
+# check: the result must be the active weight of the backtest
+print("Same as the backtest:", np.allclose(step_by_step["Final active weight"], example["Active weight"]))
+(step_by_step * 100).round(2)"""),
     md("### Turnover and trading costs per rebalancing date"),
     code("""trades[["anchor", "turnover", "cost"]].round(5)"""),
     md("""### Running costs (TER)
