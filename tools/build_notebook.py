@@ -133,7 +133,7 @@ funds"""),
   conversion is needed.
 - *Risk-free rate:* 3-month Euribor, monthly average (European Central Bank data portal), converted to a
   monthly return.
-- *MSCI ACWI region weights:* quarterly holdings of the US-listed iShares MSCI ACWI ETF, which tracks the
+- *MSCI ACWI region weights:* quarterly holdings of the US-listed iShares MSCI ACWI ETF (ISIN US4642882579), which tracks the
   same index, from SEC EDGAR (form N-Q until 2018, NPORT-EX for April 2019, NPORT-P since October 2019).
   A report is only used once it was public (filing date before the rebalancing date)."""),
     code("""prices = load_prices(PARAMS.start, PARAMS.end)
@@ -142,6 +142,7 @@ acwi_weights = load_acwi_region_weights(SEC_CACHE)
 
 print("Prices:", prices.index[0].date(), "to", prices.index[-1].date(), "-", len(prices), "trading days")
 print("Risk-free rate:", rf.index[0].date(), "to", rf.index[-1].date(), f"- average {rf.mean() * 12:.2%} p.a.")
+print("MSCI ACWI weights from: iShares MSCI ACWI ETF, ISIN US4642882579, SEC series", SEC_SERIES)
 print("MSCI ACWI reports:", len(acwi_weights), "reporting dates from", acwi_weights.index[0].date(), "to", acwi_weights.index[-1].date())
 print("Forms:", acwi_weights["form"].value_counts().to_dict())
 delay = (pd.to_datetime(acwi_weights["filed"]) - acwi_weights.index).dt.days  # days until the report was public
