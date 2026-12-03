@@ -337,7 +337,12 @@ ax.axhline(1, color="grey", lw=0.6)
 ax.set_title("Relative performance: Regional Momentum / MSCI ACWI")
 fig.tight_layout()
 fig.savefig(OUTPUT / "fig_relative_performance.png", dpi=200)
-plt.show()"""),
+plt.show()
+
+gap = relative - 1  # how far the strategy is ahead (+) or behind (-) the MSCI ACWI
+print(f"Largest gap behind the MSCI ACWI: {gap.min():.2%} ({gap.idxmin().date()})")
+print(f"Largest lead over the MSCI ACWI: {gap.max():.2%} ({gap.idxmax().date()})")
+print(f"Gap at the end ({gap.index[-1].date()}): {gap.iloc[-1]:.2%}")"""),
     md("### Active weights over time (strategy minus passive replica)"),
     code("""active_weights = result["strategy"].weights - result["passive"].weights
 
@@ -372,7 +377,8 @@ example.round(4)"""),
     code("""trades[["anchor", "turnover", "cost"]].round(5)"""),
     md("""### Running costs (TER)
 The TERs are already deducted in the fund prices, so they are part of all results above. For the
-prospectus we show the weighted TER of the portfolio at the latest rebalancing date."""),
+prospectus we show the weighted TER of the portfolio at the latest rebalancing date, and the total annual
+costs (weighted TER plus trading costs from rebalancing). The last table is in % p.a."""),
     code("""ter = FUND_FACTS["TER"]
 costs = pd.DataFrame({
     "Weight": example["Target weight"],
@@ -385,7 +391,17 @@ print(f"Weighted TER: Regional Momentum {costs['Weighted TER'].sum():.3%}, passi
       f"benchmark fund {ter['Benchmark']:.2%}")
 print(f"Trading costs from rebalancing: {table.loc['Regional Momentum', 'Trading costs p.a.']:.3%} p.a.")
 costs.to_csv(OUTPUT / "weighted_ter.csv")
-costs.round(5)"""),
+display(costs.round(5))
+
+# Total annual costs = running costs (TER) + trading costs from rebalancing
+total_costs = pd.DataFrame({
+    "Weighted TER": [costs["Weighted TER"].sum(), passive_ter, ter["Benchmark"]],
+    "Trading costs": [table.loc["Regional Momentum", "Trading costs p.a."],
+                      table.loc["Passive replica", "Trading costs p.a."], 0.0],
+}, index=["Regional Momentum", "Passive replica", BENCHMARK_NAME])
+total_costs["Total"] = total_costs["Weighted TER"] + total_costs["Trading costs"]
+total_costs.to_csv(OUTPUT / "total_costs.csv")
+(total_costs * 100).round(3)  # in % p.a."""),
     md("### Calendar-year returns (EUR)"),
     code("""year_end_values = navs.resample("YE").last()
 annual = year_end_values.pct_change()
