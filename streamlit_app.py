@@ -1,4 +1,5 @@
 import hashlib
+import time
 from pathlib import Path
 
 import altair as alt
@@ -17,6 +18,7 @@ from regional_momentum.core import (
 
 ROOT = Path(__file__).parent
 WEIGHTS_SNAPSHOT = ROOT / "data" / "acwi_region_weights.csv"
+RISKFREE_SNAPSHOT = ROOT / "data" / "riskfree_snapshot.csv"  # saved copy, used only if the ECB is not reachable
 # Fingerprint of the strategy code and the weights snapshot. It is part of every cache key below, so the app
 # recalculates everything after a change to core.py or the snapshot (otherwise it would show old cached results).
 CODE_VERSION = hashlib.md5(
@@ -94,7 +96,19 @@ h1 {{ font-size: 2rem !important; font-weight: 700; letter-spacing: -0.02em; mar
 @st.cache_data(ttl=24 * 3600, show_spinner="Loading prices and interest rates ...")
 def market_data(end, code_version):
     # end is part of the cache key, so the data is reloaded once a new month is complete
-    return load_prices(DEFAULT.start, end), load_riskfree(DEFAULT.start, end)
+    return load_prices(DEFAULT.start, end), riskfree_with_backup(DEFAULT.start, end)
+
+
+def riskfree_with_backup(start, end):
+    """Euribor from the ECB data portal. The portal sometimes answers with an error for a short time,
+    so we try three times and otherwise use the saved copy in the repository."""
+    for attempt in range(3):
+        try:
+            return load_riskfree(start, end)
+        except Exception:
+            time.sleep(2)
+    saved = pd.read_csv(RISKFREE_SNAPSHOT, index_col="month", parse_dates=["month"])["rf"]
+    return saved.loc[start:end]
 
 
 @st.cache_data(show_spinner="Loading MSCI ACWI region weights from SEC filings ...")
